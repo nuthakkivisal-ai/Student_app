@@ -52,6 +52,46 @@ h1, h2, h3 {
     font-weight: 600;
 }
 
+/* Profile Photo */
+.profile-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.avatar-lg {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #1d4ed8;
+}
+
+.avatar-sm {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #1d4ed8;
+    display: block;
+}
+
+.avatar-upload-label,
+.upload-btn {
+    cursor: pointer;
+}
+
+.upload-btn {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #1d4ed8;
+    background: #eff6ff;
+    padding: 6px 12px;
+    border-radius: 8px;
+}
+
 /* Auth */
 .auth-box {
     max-width: 400px;

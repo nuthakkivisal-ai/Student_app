@@ -7,6 +7,16 @@ const BASE_URL = (
 ).replace(/\/+$/, "");
 const API = `${BASE_URL}/api`;
 
+const DEFAULT_AVATAR =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+            <rect width="80" height="80" rx="40" fill="#dbeafe"/>
+            <circle cx="40" cy="30" r="14" fill="#1d4ed8"/>
+            <path d="M16 70c4-15 16-22 24-22s20 7 24 22" fill="#1d4ed8"/>
+        </svg>`
+    );
+
 function App() {
     const [authMode, setAuthMode] = useState("login"); // "login" | "register"
     const [username, setUsername] = useState("");
@@ -14,6 +24,9 @@ function App() {
     const [token, setToken] = useState(localStorage.getItem("token") || "");
     const [currentUser, setCurrentUser] = useState(
         localStorage.getItem("username") || ""
+    );
+    const [avatar, setAvatar] = useState(
+        localStorage.getItem("profileAvatar") || DEFAULT_AVATAR
     );
 
     const [students, setStudents] = useState([]);
@@ -36,6 +49,29 @@ function App() {
         setPopup({ text, type });
         if (popupTimer.current) clearTimeout(popupTimer.current);
         popupTimer.current = setTimeout(() => setPopup(null), 3500);
+    };
+
+    const handleAvatarChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            showPopup("Please choose an image file", "error");
+            return;
+        }
+        if (file.size > 1.5 * 1024 * 1024) {
+            showPopup("Image must be under 1.5 MB", "error");
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            const result = String(reader.result || "");
+            setAvatar(result);
+            localStorage.setItem("profileAvatar", result);
+            showPopup("Profile photo updated!", "success");
+        };
+        reader.readAsDataURL(file);
     };
 
     const forceLogout = (msg = "Session expired. Please log in again.") => {
@@ -349,6 +385,22 @@ function App() {
                 <h1>Secure Student Management</h1>
                 {token && (
                     <div className="header-right">
+                        <label
+                            className="avatar-upload-label"
+                            title="Change profile photo"
+                        >
+                            <img
+                                src={avatar}
+                                alt={currentUser || "User"}
+                                className="avatar-sm"
+                            />
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleAvatarChange}
+                                hidden
+                            />
+                        </label>
                         <span className="user-badge">
                             {currentUser || "User"}
                         </span>
@@ -365,6 +417,23 @@ function App() {
 
             {!token ? (
                 <div className="auth-box">
+                    <div className="profile-preview">
+                        <img
+                            src={avatar}
+                            alt="Profile"
+                            className="avatar-lg"
+                        />
+                        <label className="upload-btn">
+                            Change Photo
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleAvatarChange}
+                                hidden
+                            />
+                        </label>
+                    </div>
+
                     <div className="auth-tabs">
                         <button
                             type="button"
