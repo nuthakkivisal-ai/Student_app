@@ -110,3 +110,29 @@ th {
     font-weight: 600;
     cursor: pointer;
 }
+.edit-modal {
+    text-align: left;
+    border-top-color: #1d4ed8;
+}
+
+.edit-modal form {
+    margin-bottom: 0;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.modal-actions button {
+    margin-right: 0;
+}
+
+.btn-secondary {
+    background: #6b7280;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}

@@ -16,6 +16,7 @@ function App() {
     const [students, setStudents] = useState([]);
     const [name, setName] = useState("");
     const [course, setCourse] = useState("");
+    const [editingStudent, setEditingStudent] = useState(null); // { id, name, course }
     const [popup, setPopup] = useState(null); // { text, type: "error" | "success" }
     const popupTimer = useRef(null);
 
@@ -97,6 +98,36 @@ function App() {
         }
     };
 
+    const updateStudent = async (e) => {
+        e.preventDefault();
+        if (!editingStudent) return;
+
+        try {
+            await axios.put(
+                `${API}/students/${editingStudent.id}`,
+                {
+                    name: editingStudent.name,
+                    course: editingStudent.course
+                },
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            setEditingStudent(null);
+            showPopup("Student updated successfully!", "success");
+            await fetchStudents();
+        } catch (error) {
+            showPopup(
+                error.response?.data?.message ||
+                "Unable to update student",
+                "error"
+            );
+        }
+    };
+
     const deleteStudent = async (id) => {
         try {
             await axios.delete(
@@ -122,6 +153,7 @@ function App() {
         localStorage.removeItem("token");
         setToken("");
         setStudents([]);
+        setEditingStudent(null);
         showPopup("Logged out successfully", "success");
     };
 
@@ -146,6 +178,56 @@ function App() {
                         >
                             OK
                         </button>
+                    </div>
+                </div>
+            )}
+
+            {editingStudent && (
+                <div
+                    className="modal-backdrop"
+                    onClick={() => setEditingStudent(null)}
+                >
+                    <div
+                        className="modal-card edit-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3>Edit Student</h3>
+                        <form onSubmit={updateStudent}>
+                            <input
+                                placeholder="Student Name"
+                                value={editingStudent.name}
+                                onChange={e =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        name: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                            <input
+                                placeholder="Course"
+                                value={editingStudent.course}
+                                onChange={e =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        course: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                            <div className="modal-actions">
+                                <button type="submit">Save</button>
+                                <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    onClick={() => setEditingStudent(null)}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
@@ -224,6 +306,15 @@ function App() {
                                     <td>{student.course}</td>
                                     <td>
                                         <button
+                                            type="button"
+                                            onClick={() =>
+                                                setEditingStudent({ ...student })
+                                            }
+                                        >
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
                                             onClick={() =>
                                                 deleteStudent(student.id)
                                             }
