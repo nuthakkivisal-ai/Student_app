@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import axios from "axios";
 import "./App.css";
 
@@ -16,9 +16,15 @@ function App() {
     const [students, setStudents] = useState([]);
     const [name, setName] = useState("");
     const [course, setCourse] = useState("");
-    const [message, setMessage] = useState("");
+    const [popup, setPopup] = useState(null); // { text, type: "error" | "success" }
+    const popupTimer = useRef(null);
 
-    // Login and receive the JWT from Express
+    const showPopup = (text, type = "success") => {
+        setPopup({ text, type });
+        if (popupTimer.current) clearTimeout(popupTimer.current);
+        popupTimer.current = setTimeout(() => setPopup(null), 3500);
+    };
+
     const handleLogin = async (e) => {
         e.preventDefault();
 
@@ -32,17 +38,17 @@ function App() {
 
             localStorage.setItem("token", receivedToken);
             setToken(receivedToken);
-            setMessage("Login successful!");
+            showPopup("Login successful!", "success");
 
             await fetchStudents(receivedToken);
         } catch (error) {
-            setMessage(
-                error.response?.data?.message || "Login failed"
+            showPopup(
+                error.response?.data?.message || "Login failed",
+                "error"
             );
         }
     };
 
-    // Call a protected API with the Bearer token
     const fetchStudents = async (jwtToken = token) => {
         try {
             const response = await axios.get(
@@ -56,14 +62,14 @@ function App() {
 
             setStudents(response.data.students);
         } catch (error) {
-            setMessage(
+            showPopup(
                 error.response?.data?.message ||
-                "Unable to fetch students"
+                "Unable to fetch students",
+                "error"
             );
         }
     };
 
-    // Add a student
     const addStudent = async (e) => {
         e.preventDefault();
 
@@ -80,17 +86,17 @@ function App() {
 
             setName("");
             setCourse("");
-            setMessage("Student added successfully!");
+            showPopup("Student added successfully!", "success");
             await fetchStudents();
         } catch (error) {
-            setMessage(
+            showPopup(
                 error.response?.data?.message ||
-                "Unable to add student"
+                "Unable to add student",
+                "error"
             );
         }
     };
 
-    // Delete a student
     const deleteStudent = async (id) => {
         try {
             await axios.delete(
@@ -103,26 +109,39 @@ function App() {
             );
 
             await fetchStudents();
-            setMessage("Student deleted successfully!");
+            showPopup("Student deleted successfully!", "success");
         } catch (error) {
-            setMessage(
-                error.response?.data?.message || "Delete failed"
+            showPopup(
+                error.response?.data?.message || "Delete failed",
+                "error"
             );
         }
     };
 
-    // Logout
     const logout = () => {
         localStorage.removeItem("token");
         setToken("");
         setStudents([]);
-        setMessage("Logged out successfully");
+        showPopup("Logged out successfully", "success");
     };
 
     return (
         <div className="container">
+            {popup && (
+                <div className={`toast toast-${popup.type}`} role="alert">
+                    <span>{popup.text}</span>
+                    <button
+                        type="button"
+                        className="toast-close"
+                        onClick={() => setPopup(null)}
+                        aria-label="Close popup"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
+
             <h1>Secure Student Management</h1>
-            <p className="message">{message}</p>
 
             {!token ? (
                 <form onSubmit={handleLogin} className="login">
