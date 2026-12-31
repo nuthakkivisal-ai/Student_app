@@ -1,271 +1,546 @@
-const express = require("express");
-const cors = require("cors");
-const jwt = require("jsonwebtoken");
-const bcrypt = require("bcryptjs");
-require("dotenv").config();
+import React, { useState, useRef, useMemo, useEffect } from "react";
+import axios from "axios";
+import "./App.css";
 
-const app = express();
+const BASE_URL = (
+    import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
+const API = `${BASE_URL}/api`;
 
-const allowedOrigins = [
-    "http://localhost:5173",
-    "https://student-app-three-theta.vercel.app",
-    "https://student-okmxhmrsv-vish-9cd5.vercel.app"
-];
+function App() {
+    const [authMode, setAuthMode] = useState("login"); // "login" | "register"
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
+    const [token, setToken] = useState(localStorage.getItem("token") || "");
+    const [currentUser, setCurrentUser] = useState(
+        localStorage.getItem("username") || ""
+    );
 
-app.use(cors({
-    origin: (origin, callback) => {
-        if (
-            !origin ||
-            allowedOrigins.includes(origin) ||
-            origin.endsWith(".vercel.app")
-        ) {
-            return callback(null, true);
+    const [students, setStudents] = useState([]);
+    const [name, setName] = useState("");
+    const [course, setCourse] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    // Search / Filter / Sort
+    const [searchQuery, setSearchQuery] = useState("");
+    const [courseFilter, setCourseFilter] = useState("ALL");
+    const [sortBy, setSortBy] = useState("newest");
+
+    // Modals
+    const [editingStudent, setEditingStudent] = useState(null);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [popup, setPopup] = useState(null); // { text, type: "error" | "success" }
+    const popupTimer = useRef(null);
+
+    const showPopup = (text, type = "success") => {
+        setPopup({ text, type });
+        if (popupTimer.current) clearTimeout(popupTimer.current);
+        popupTimer.current = setTimeout(() => setPopup(null), 3500);
+    };
+
+    const forceLogout = (msg = "Session expired. Please log in again.") => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("username");
+        setToken("");
+        setCurrentUser("");
+        setStudents([]);
+        setEditingStudent(null);
+        setDeleteTarget(null);
+        showPopup(msg, "error");
+    };
+
+    const handleAuthError = (error, fallback) => {
+        const status = error.response?.status;
+        if (status === 401 || status === 403) {
+            forceLogout(error.response?.data?.message || "Session expired");
+            return;
         }
-        return callback(new Error("Not allowed by CORS"));
-    },
-    credentials: true
-}));
-app.use(express.json());
+        showPopup(error.response?.data?.message || fallback, "error");
+    };
 
-// Demo in-memory store (resets when Render restarts)
-let users = [];
-let students = [
-    { id: 1, name: "Ravi", course: "Java Full Stack" },
-    { id: 2, name: "Kiran", course: "ReactJS" },
-    { id: 3, name: "Suresh", course: "Angular" }
-];
+    const handleAuth = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        const endpoint = authMode === "login" ? "login" : "register";
 
-async function initializeUser() {
-    const hashedPassword = await bcrypt.hash(" ", 10);
-    users.push({
-        id: 1,
-        username: "fish",
-        password: hashedPassword
-    });
+        try {
+            const response = await axios.post(`${API}/${endpoint}`, {
+                username,
+                password
+            });
+
+            const { token: receivedToken, username: returnedUser } = response.data;
+            localStorage.setItem("token", receivedToken);
+            localStorage.setItem("username", returnedUser || username);
+            setToken(receivedToken);
+            setCurrentUser(returnedUser || username);
+            setUsername("");
+            setPassword("");
+            showPopup(
+                authMode === "login"
+                    ? "Login successful!"
+                    : "Account created & logged in!",
+                "success"
+            );
+            await fetchStudents(receivedToken);
+        } catch (error) {
+            showPopup(
+                error.response?.data?.message ||
+                    (authMode === "login" ? "Login failed" : "Registration failed"),
+                "error"
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchStudents = async (jwtToken = token) => {
+        if (!jwtToken) return;
+        setLoading(true);
+        try {
+            const response = await axios.get(`${API}/students`, {
+                headers: { Authorization: `Bearer ${jwtToken}` }
+            });
+            setStudents(response.data.students || []);
+            if (response.data.user) {
+                setCurrentUser(response.data.user);
+            }
+        } catch (error) {
+            handleAuthError(error, "Unable to fetch students");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (token) {
+            fetchStudents(token);
+        }
+    }, []);
+
+    const addStudent = async (e) => {
+        e.preventDefault();
+        try {
+            await axios.post(
+                `${API}/students`,
+                { name, course },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setName("");
+            setCourse("");
+            showPopup("Student added successfully!", "success");
+            await fetchStudents();
+        } catch (error) {
+            handleAuthError(error, "Unable to add student");
+        }
+    };
+
+    const updateStudent = async (e) => {
+        e.preventDefault();
+        if (!editingStudent) return;
+
+        try {
+            await axios.put(
+                `${API}/students/${editingStudent.id}`,
+                {
+                    name: editingStudent.name,
+                    course: editingStudent.course
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setEditingStudent(null);
+            showPopup("Student updated successfully!", "success");
+            await fetchStudents();
+        } catch (error) {
+            handleAuthError(error, "Unable to update student");
+        }
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteTarget) return;
+        try {
+            await axios.delete(`${API}/students/${deleteTarget.id}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            setDeleteTarget(null);
+            await fetchStudents();
+            showPopup("Student deleted successfully!", "success");
+        } catch (error) {
+            handleAuthError(error, "Delete failed");
+        }
+    };
+
+    const logout = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("username");
+        setToken("");
+        setCurrentUser("");
+        setStudents([]);
+        setEditingStudent(null);
+        setDeleteTarget(null);
+        showPopup("Logged out successfully", "success");
+    };
+
+    const uniqueCourses = useMemo(() => {
+        const set = new Set(students.map(s => s.course.trim()).filter(Boolean));
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [students]);
+
+    const filteredStudents = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        let list = students.filter(s => {
+            const matchesCourse =
+                courseFilter === "ALL" || s.course.trim() === courseFilter;
+            const matchesSearch =
+                !q ||
+                s.name.toLowerCase().includes(q) ||
+                s.course.toLowerCase().includes(q) ||
+                String(s.id).includes(q);
+            return matchesCourse && matchesSearch;
+        });
+
+        if (sortBy === "name") {
+            list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+        } else if (sortBy === "course") {
+            list = [...list].sort((a, b) => a.course.localeCompare(b.course));
+        } else {
+            list = [...list].sort((a, b) => b.id - a.id);
+        }
+        return list;
+    }, [students, searchQuery, courseFilter, sortBy]);
+
+    const exportCSV = () => {
+        if (filteredStudents.length === 0) {
+            showPopup("No students to export", "error");
+            return;
+        }
+        const header = "ID,Name,Course\n";
+        const rows = filteredStudents
+            .map(s => {
+                const safeName = `"${String(s.name).replace(/"/g, '""')}"`;
+                const safeCourse = `"${String(s.course).replace(/"/g, '""')}"`;
+                return `${s.id},${safeName},${safeCourse}`;
+            })
+            .join("\n");
+
+        const blob = new Blob([header + rows], {
+            type: "text/csv;charset=utf-8;"
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "students.csv";
+        link.click();
+        URL.revokeObjectURL(url);
+        showPopup("Exported students.csv!", "success");
+    };
+
+    return (
+        <div className="container">
+            {/* Notification Modal */}
+            {popup && (
+                <div className="modal-backdrop" onClick={() => setPopup(null)}>
+                    <div
+                        className={`modal-card modal-${popup.type}`}
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <p className="modal-text">{popup.text}</p>
+                        <button
+                            type="button"
+                            className="modal-btn"
+                            onClick={() => setPopup(null)}
+                        >
+                            OK
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Edit Student Modal */}
+            {editingStudent && (
+                <div
+                    className="modal-backdrop"
+                    onClick={() => setEditingStudent(null)}
+                >
+                    <div
+                        className="modal-card edit-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <h3>Edit Student</h3>
+                        <form onSubmit={updateStudent}>
+                            <input
+                                placeholder="Student Name"
+                                value={editingStudent.name}
+                                onChange={e =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        name: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                            <input
+                                placeholder="Course"
+                                value={editingStudent.course}
+                                onChange={e =>
+                                    setEditingStudent({
+                                        ...editingStudent,
+                                        course: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                            <div className="modal-actions">
+                                <button type="submit">Save</button>
+                                <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    onClick={() => setEditingStudent(null)}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {deleteTarget && (
+                <div
+                    className="modal-backdrop"
+                    onClick={() => setDeleteTarget(null)}
+                >
+                    <div
+                        className="modal-card modal-error"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <h3>Delete Student?</h3>
+                        <p className="modal-text">
+                            Remove <strong>{deleteTarget.name}</strong> ({deleteTarget.course})?
+                        </p>
+                        <div className="modal-actions center">
+                            <button
+                                type="button"
+                                className="btn-danger"
+                                onClick={confirmDelete}
+                            >
+                                Delete
+                            </button>
+                            <button
+                                type="button"
+                                className="btn-secondary"
+                                onClick={() => setDeleteTarget(null)}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <header className="header">
+                <h1>Secure Student Management</h1>
+                {token && (
+                    <div className="header-right">
+                        <span className="user-badge">
+                            {currentUser || "User"}
+                        </span>
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={logout}
+                        >
+                            Logout
+                        </button>
+                    </div>
+                )}
+            </header>
+
+            {!token ? (
+                <div className="auth-box">
+                    <div className="auth-tabs">
+                        <button
+                            type="button"
+                            className={authMode === "login" ? "tab active" : "tab"}
+                            onClick={() => setAuthMode("login")}
+                        >
+                            Login
+                        </button>
+                        <button
+                            type="button"
+                            className={authMode === "register" ? "tab active" : "tab"}
+                            onClick={() => setAuthMode("register")}
+                        >
+                            Register
+                        </button>
+                    </div>
+
+                    <form onSubmit={handleAuth} className="login">
+                        <input
+                            type="text"
+                            placeholder="Username"
+                            value={username}
+                            onChange={e => setUsername(e.target.value)}
+                            required
+                        />
+                        <input
+                            type="password"
+                            placeholder="Password"
+                            value={password}
+                            onChange={e => setPassword(e.target.value)}
+                            required
+                        />
+                        <button type="submit" disabled={loading}>
+                            {loading
+                                ? "Please wait..."
+                                : authMode === "login"
+                                ? "Login"
+                                : "Create Account"}
+                        </button>
+                    </form>
+                </div>
+            ) : (
+                <div>
+                    {/* Stats */}
+                    <div className="stats-grid">
+                        <div className="stat-card">
+                            <span className="stat-label">Total Students</span>
+                            <strong className="stat-value">{students.length}</strong>
+                        </div>
+                        <div className="stat-card">
+                            <span className="stat-label">Unique Courses</span>
+                            <strong className="stat-value">
+                                {uniqueCourses.length}
+                            </strong>
+                        </div>
+                        <div className="stat-card">
+                            <span className="stat-label">Showing</span>
+                            <strong className="stat-value">
+                                {filteredStudents.length}
+                            </strong>
+                        </div>
+                    </div>
+
+                    {/* Add Form */}
+                    <form onSubmit={addStudent} className="add-form">
+                        <h3>Add New Student</h3>
+                        <div className="inline-inputs">
+                            <input
+                                placeholder="Student Name"
+                                value={name}
+                                onChange={e => setName(e.target.value)}
+                                required
+                            />
+                            <input
+                                placeholder="Course"
+                                value={course}
+                                onChange={e => setCourse(e.target.value)}
+                                required
+                            />
+                            <button type="submit">Add Student</button>
+                        </div>
+                    </form>
+
+                    {/* Toolbar */}
+                    <div className="toolbar">
+                        <input
+                            className="search-input"
+                            placeholder="Search name, course, or ID..."
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                        />
+                        <select
+                            value={courseFilter}
+                            onChange={e => setCourseFilter(e.target.value)}
+                        >
+                            <option value="ALL">All Courses</option>
+                            {uniqueCourses.map(c => (
+                                <option key={c} value={c}>
+                                    {c}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            value={sortBy}
+                            onChange={e => setSortBy(e.target.value)}
+                        >
+                            <option value="newest">Sort: Newest</option>
+                            <option value="name">Sort: Name (A–Z)</option>
+                            <option value="course">Sort: Course (A–Z)</option>
+                        </select>
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => fetchStudents()}
+                        >
+                            Refresh
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-success"
+                            onClick={exportCSV}
+                        >
+                            Export CSV
+                        </button>
+                    </div>
+
+                    {/* Table */}
+                    <h3>Student List</h3>
+                    {filteredStudents.length === 0 ? (
+                        <p className="empty-state">
+                            No matching students found.
+                        </p>
+                    ) : (
+                        <div className="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Name</th>
+                                        <th>Course</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredStudents.map(student => (
+                                        <tr key={student.id}>
+                                            <td>{student.id}</td>
+                                            <td>{student.name}</td>
+                                            <td>{student.course}</td>
+                                            <td className="action-cell">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setEditingStudent({ ...student })
+                                                    }
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn-danger"
+                                                    onClick={() => setDeleteTarget(student)}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
 }
 
-// Health check
-app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", students: students.length });
-});
-
-// POST /api/register - create a new account
-app.post("/api/register", async (req, res) => {
-    const { username, password } = req.body;
-
-    if (!username || !password) {
-        return res.status(400).json({
-            message: "Username and password are required"
-        });
-    }
-
-    const cleanUser = username.trim();
-    if (cleanUser.length < 3 || password.length < 4) {
-        return res.status(400).json({
-            message: "Username min 3 chars, password min 4 chars"
-        });
-    }
-
-    const exists = users.some(
-        u => u.username.toLowerCase() === cleanUser.toLowerCase()
-    );
-    if (exists) {
-        return res.status(409).json({
-            message: "Username already exists"
-        });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = {
-        id: Date.now(),
-        username: cleanUser,
-        password: hashedPassword
-    };
-    users.push(newUser);
-
-    const token = jwt.sign(
-        { id: newUser.id, username: newUser.username },
-        process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRES_IN || "1h" }
-    );
-
-    res.status(201).json({
-        message: "Account created successfully",
-        token,
-        username: newUser.username
-    });
-});
-
-// POST /api/login - public login endpoint
-app.post("/api/login", async (req, res) => {
-    const { username, password } = req.body;
-
-    const user = users.find(u => u.username === username);
-    if (!user) {
-        return res.status(401).json({
-            message: "Invalid username or password"
-        });
-    }
-
-    const validPassword = await bcrypt.compare(password, user.password);
-    if (!validPassword) {
-        return res.status(401).json({
-            message: "Invalid username or password"
-        });
-    }
-
-    const token = jwt.sign(
-        { id: user.id, username: user.username },
-        process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRES_IN || "1h" }
-    );
-
-    res.json({
-        message: "Login successful",
-        token,
-        username: user.username
-    });
-});
-
-// JWT authentication middleware
-function verifyToken(req, res, next) {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({
-            message: "Access denied. Token missing."
-        });
-    }
-
-    const token = authHeader.split(" ")[1];
-
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
-        next();
-    } catch (error) {
-        return res.status(403).json({
-            message: "Invalid or expired token"
-        });
-    }
-}
-
-// GET /api/students - protected endpoint
-app.get("/api/students", verifyToken, (req, res) => {
-    res.json({
-        message: "Students retrieved successfully",
-        user: req.user.username,
-        students
-    });
-});
-
-// POST /api/students - protected endpoint
-app.post("/api/students", verifyToken, (req, res) => {
-    const { name, course } = req.body;
-
-    if (!name || !course) {
-        return res.status(400).json({
-            message: "Name and course are required"
-        });
-    }
-
-    const normalizedName = name.trim().toLowerCase();
-    const normalizedCourse = course.trim().toLowerCase();
-
-    const exists = students.some(
-        s =>
-            s.name.trim().toLowerCase() === normalizedName &&
-            s.course.trim().toLowerCase() === normalizedCourse
-    );
-
-    if (exists) {
-        return res.status(409).json({
-            message: "Student already exists"
-        });
-    }
-
-    const newStudent = {
-        id: Date.now(),
-        name: name.trim(),
-        course: course.trim()
-    };
-
-    students.push(newStudent);
-
-    res.status(201).json({
-        message: "Student added successfully",
-        student: newStudent
-    });
-});
-
-// PUT /api/students/:id - protected endpoint
-app.put("/api/students/:id", verifyToken, (req, res) => {
-    const id = Number(req.params.id);
-    const { name, course } = req.body;
-
-    if (!name || !course) {
-        return res.status(400).json({
-            message: "Name and course are required"
-        });
-    }
-
-    const index = students.findIndex(s => s.id === id);
-    if (index === -1) {
-        return res.status(404).json({
-            message: "Student not found"
-        });
-    }
-
-    const normalizedName = name.trim().toLowerCase();
-    const normalizedCourse = course.trim().toLowerCase();
-
-    const duplicate = students.some(
-        (s, i) =>
-            i !== index &&
-            s.name.trim().toLowerCase() === normalizedName &&
-            s.course.trim().toLowerCase() === normalizedCourse
-    );
-
-    if (duplicate) {
-        return res.status(409).json({
-            message: "Student already exists"
-        });
-    }
-
-    students[index] = {
-        ...students[index],
-        name: name.trim(),
-        course: course.trim()
-    };
-
-    res.json({
-        message: "Student updated successfully",
-        student: students[index]
-    });
-});
-
-// DELETE /api/students/:id - protected endpoint
-app.delete("/api/students/:id", verifyToken, (req, res) => {
-    const id = Number(req.params.id);
-    const initialLength = students.length;
-
-    students = students.filter(s => s.id !== id);
-
-    if (students.length === initialLength) {
-        return res.status(404).json({
-            message: "Student not found"
-        });
-    }
-
-    res.json({
-        message: "Student deleted successfully"
-    });
-});
-
-const PORT = process.env.PORT || 5000;
-
-initializeUser().then(() => {
-    app.listen(PORT, () => {
-        console.log(`Server running on port ${PORT}`);
-    });
-});
+export default App;
