@@ -10,10 +10,10 @@ body {
 }
 
 .container {
-    max-width: 820px;
-    margin: 40px auto;
+    max-width: 920px;
+    margin: 32px auto;
     background: #ffffff;
-    padding: 32px;
+    padding: 28px;
     border-radius: 12px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
@@ -22,39 +22,181 @@ h1, h2, h3 {
     margin-top: 0;
 }
 
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.header h1 {
+    margin-bottom: 0;
+    font-size: 1.65rem;
+    color: #1e3a8a;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.user-badge {
+    background: #e0e7ff;
+    color: #1e40af;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* Auth */
+.auth-box {
+    max-width: 400px;
+    margin: 12px auto;
+}
+
+.auth-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.tab {
+    flex: 1;
+    background: #e5e7eb;
+    color: #374151;
+    margin-right: 0;
+}
+
+.tab.active {
+    background: #1d4ed8;
+    color: #ffffff;
+}
+
+/* Stats */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.stat-label {
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.stat-value {
+    font-size: 1.5rem;
+    color: #1e3a8a;
+}
+
+/* Forms & Inputs */
 form {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
 }
 
-input {
+.inline-inputs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.inline-inputs input {
+    flex: 1;
+    min-width: 180px;
+}
+
+input, select {
     padding: 10px 12px;
     border: 1px solid #d1d5db;
     border-radius: 8px;
-    font-size: 1rem;
+    font-size: 0.95rem;
+    background: #ffffff;
 }
 
 button {
-    padding: 10px 16px;
+    padding: 10px 14px;
     border: none;
     border-radius: 8px;
     background: #1d4ed8;
     color: #ffffff;
     font-weight: 600;
     cursor: pointer;
-    margin-right: 8px;
+    margin-right: 0;
 }
 
 button:hover {
     background: #1e40af;
 }
 
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-secondary {
+    background: #6b7280;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.btn-danger {
+    background: #dc2626;
+}
+
+.btn-danger:hover {
+    background: #b91c1c;
+}
+
+.btn-success {
+    background: #15803d;
+}
+
+.btn-success:hover {
+    background: #166534;
+}
+
+/* Toolbar */
+.toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.search-input {
+    flex: 1;
+    min-width: 200px;
+}
+
+/* Table */
+.table-wrap {
+    overflow-x: auto;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 12px;
+    margin-top: 8px;
 }
 
 th, td {
@@ -68,6 +210,19 @@ th {
     color: #ffffff;
 }
 
+.action-cell {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.empty-state {
+    color: #6b7280;
+    text-align: center;
+    padding: 20px 0;
+}
+
+/* Centered Modals */
 .modal-backdrop {
     position: fixed !important;
     inset: 0 !important;
@@ -80,7 +235,7 @@ th {
 }
 
 .modal-card {
-    width: min(380px, 92vw);
+    width: min(400px, 92vw);
     background: #ffffff;
     color: #111827;
     border-radius: 12px;
@@ -94,22 +249,6 @@ th {
     border-top-color: #c62828;
 }
 
-.modal-text {
-    margin: 0 0 18px;
-    font-size: 1.05rem;
-    font-weight: 600;
-}
-
-.modal-btn {
-    margin-right: 0;
-    padding: 10px 24px;
-    border: none;
-    border-radius: 8px;
-    background: #1d4ed8;
-    color: #ffffff;
-    font-weight: 600;
-    cursor: pointer;
-}
 .edit-modal {
     text-align: left;
     border-top-color: #1d4ed8;
@@ -119,20 +258,22 @@ th {
     margin-bottom: 0;
 }
 
+.modal-text {
+    margin: 0 0 18px;
+    font-size: 1.05rem;
+    font-weight: 500;
+}
+
 .modal-actions {
     display: flex;
     gap: 8px;
     margin-top: 4px;
 }
 
-.modal-actions button {
-    margin-right: 0;
+.modal-actions.center {
+    justify-content: center;
 }
 
-.btn-secondary {
-    background: #6b7280;
-}
-
-.btn-secondary:hover {
-    background: #4b5563;
+.modal-btn {
+    padding: 10px 24px;
 }
