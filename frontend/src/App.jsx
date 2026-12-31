@@ -128,16 +128,25 @@ function App() {
     return (
         <div className="container">
             {popup && (
-                <div className={`toast toast-${popup.type}`} role="alert">
-                    <span>{popup.text}</span>
-                    <button
-                        type="button"
-                        className="toast-close"
-                        onClick={() => setPopup(null)}
-                        aria-label="Close popup"
+                <div
+                    className="modal-backdrop"
+                    onClick={() => setPopup(null)}
+                >
+                    <div
+                        className={`modal-card modal-${popup.type}`}
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        ×
-                    </button>
+                        <p className="modal-text">{popup.text}</p>
+                        <button
+                            type="button"
+                            className="modal-btn"
+                            onClick={() => setPopup(null)}
+                        >
+                            OK
+                        </button>
+                    </div>
                 </div>
             )}
 
