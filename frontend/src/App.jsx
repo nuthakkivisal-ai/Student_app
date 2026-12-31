@@ -240,7 +240,7 @@ function App() {
         } else if (sortBy === "course") {
             list = [...list].sort((a, b) => a.course.localeCompare(b.course));
         } else {
-            list = [...list].sort((a, b) => b.id - a.id);
+            list = [...list].sort((a, b) => a.id - b.id);
         }
         return list;
     }, [students, searchQuery, courseFilter, sortBy]);
