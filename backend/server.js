@@ -131,10 +131,25 @@ app.post("/api/students", verifyToken, (req, res) => {
         });
     }
 
+    const normalizedName = name.trim().toLowerCase();
+    const normalizedCourse = course.trim().toLowerCase();
+
+    const exists = students.some(
+        s =>
+            s.name.trim().toLowerCase() === normalizedName &&
+            s.course.trim().toLowerCase() === normalizedCourse
+    );
+
+    if (exists) {
+        return res.status(409).json({
+            message: "Student already exists"
+        });
+    }
+
     const newStudent = {
         id: Date.now(),
-        name,
-        course
+        name: name.trim(),
+        course: course.trim()
     };
 
     students.push(newStudent);
